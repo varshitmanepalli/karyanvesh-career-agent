@@ -98,7 +98,11 @@ COURSE_CATALOG: Dict[str, List[Dict[str, object]]] = {
         {"platform": "GitLab", "course_name": "GitLab CI Master Class", "duration_weeks": 3},
     ],
     "prometheus": [
-        {"platform": "Linux Foundation", "course_name": "Monitoring Systems & Services with Prometheus", "duration_weeks": 4},
+        {
+            "platform": "Linux Foundation",
+            "course_name": "Monitoring Systems & Services with Prometheus",
+            "duration_weeks": 4,
+        },
     ],
 
     # ───── ML / AI ─────
@@ -118,7 +122,11 @@ COURSE_CATALOG: Dict[str, List[Dict[str, object]]] = {
         {"platform": "Hugging Face", "course_name": "NLP Course", "duration_weeks": 8},
     ],
     "langchain": [
-        {"platform": "DeepLearning.AI", "course_name": "LangChain for LLM Application Development", "duration_weeks": 2},
+        {
+            "platform": "DeepLearning.AI",
+            "course_name": "LangChain for LLM Application Development",
+            "duration_weeks": 2,
+        },
     ],
     "transformers": [
         {"platform": "Hugging Face", "course_name": "Transformers Course", "duration_weeks": 6},
@@ -273,7 +281,8 @@ def generate_reskilling_plan(
         )
 
     # Each closed gap is roughly worth ~25 score points; scale with risk.
-    estimated_improvement = min(200, 25 * len(learning_paths) + (40 if displacement.risk_level in ("High", "Critical") else 0))
+    risk_bonus = 40 if displacement.risk_level in ("High", "Critical") else 0
+    estimated_improvement = min(200, 25 * len(learning_paths) + risk_bonus)
 
     return ReskillingPlan(
         top_skills_to_learn=top_skills,

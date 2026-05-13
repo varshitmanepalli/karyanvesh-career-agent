@@ -156,7 +156,11 @@ def _gemini_report(
         return None
 
 
-async def run_pipeline(pdf_bytes: bytes, session_id: Optional[str] = None, filename: str = "resume.pdf") -> CareerReport:
+async def run_pipeline(
+    pdf_bytes: bytes,
+    session_id: Optional[str] = None,
+    filename: str = "resume.pdf",
+) -> CareerReport:
     """Full pipeline: parse → ATS → score → displacement → reskilling → report.
 
     Persists each artefact to MongoDB (or in-memory fallback) keyed by session_id.
