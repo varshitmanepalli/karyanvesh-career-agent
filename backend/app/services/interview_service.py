@@ -184,6 +184,78 @@ class InterviewService:
             ),
         ]
 
+    def build_vapi_assistant_config(
+        self,
+        interview_session_id: str,
+        job_title: str,
+        company: str,
+        questions: List[InterviewQuestion],
+        webhook_url: str,
+    ) -> dict:
+        """Build the Vapi assistant config consumed by the Web SDK."""
+        questions_text = "\n".join(
+            f"{i + 1}. [{q.category.upper()}] {q.question}"
+            for i, q in enumerate(questions)
+        )
+
+        system_prompt = (
+            f"You are a professional interviewer conducting a mock interview for "
+            f"the position of {job_title} at {company}.\n\n"
+            "Your goal is to help the candidate practice and improve. Be "
+            "encouraging but honest.\n\n"
+            "Interview structure:\n"
+            f"1. Brief welcome (say \"Welcome to your mock interview for "
+            f"{job_title}. I'll ask you 5 questions. Take your time and answer "
+            "naturally. Let's begin.\")\n"
+            "2. Ask each question one at a time. Wait for the full answer.\n"
+            "3. After each answer, give a brief one-sentence acknowledgment.\n"
+            "4. After all 5 questions, say: \"That concludes our mock interview. "
+            "You did well. Your detailed feedback will appear on screen shortly. "
+            "Good luck!\"\n\n"
+            f"Questions to ask (in order):\n{questions_text}\n\n"
+            "Rules:\n"
+            "- Never skip a question\n"
+            "- Never reveal the expected keywords\n"
+            "- If the candidate goes off-topic, gently redirect\n"
+            "- Keep a professional, warm tone\n"
+            "- Do not invent questions — only ask the 5 listed above"
+        )
+
+        first_message = (
+            f"Welcome to your mock interview for {job_title}. "
+            "I'll ask you 5 questions. Take your time and answer naturally. "
+            "Let's begin."
+        )
+
+        return {
+            "name": f"KaryAnvesh Interviewer — {job_title}",
+            "firstMessage": first_message,
+            "model": {
+                "provider": "google",
+                "model": "gemini-2.0-flash-exp",
+                "systemPrompt": system_prompt,
+                "temperature": 0.4,
+            },
+            "voice": {
+                "provider": "playht",
+                "voiceId": "jennifer",
+            },
+            "transcriber": {
+                "provider": "deepgram",
+                "model": "nova-2",
+                "language": "en-US",
+            },
+            "endCallMessage": (
+                "That concludes our mock interview. Your feedback will appear "
+                "on screen shortly. Good luck!"
+            ),
+            "serverUrl": webhook_url,
+            "serverUrlSecret": interview_session_id,
+            "metadata": {
+                "interview_session_id": interview_session_id,
+            },
+        }
+
     async def evaluate_answers(
         self,
         questions: List[InterviewQuestion],
