@@ -77,3 +77,59 @@ export interface UploadResponse {
   status: "processing" | "complete";
   parsed_resume: ParsedResume;
 }
+
+export interface InterviewQuestion {
+  question_id: string;
+  question: string;
+  category: "behavioral" | "technical" | "situational" | "gap-based";
+  expected_keywords: string[];
+}
+
+export interface InterviewMessage {
+  role: "assistant" | "user";
+  content: string;
+  timestamp?: string;
+}
+
+export interface InterviewEvaluation {
+  question_id: string;
+  question: string;
+  user_answer: string;
+  score: number;
+  feedback: string;
+  missed_keywords: string[];
+}
+
+export interface InterviewSession {
+  session_id: string;
+  analysis_session_id: string;
+  job_title: string;
+  company: string;
+  questions: InterviewQuestion[];
+  messages: InterviewMessage[];
+  evaluations: InterviewEvaluation[];
+  overall_score: number | null;
+  overall_feedback: string | null;
+  vapi_call_id: string | null;
+  status: "created" | "in_progress" | "completed" | "error";
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface CreateInterviewResponse {
+  session_id: string;
+  job_title: string;
+  company: string;
+  questions_count: number;
+  questions: InterviewQuestion[];
+  vapi_config: Record<string, unknown>;
+  vapi_api_key: string;
+  fallback_mode: boolean;
+}
+
+export interface CompleteInterviewResponse {
+  session_id: string;
+  overall_score: number;
+  overall_feedback: string;
+  evaluations: InterviewEvaluation[];
+}

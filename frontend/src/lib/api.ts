@@ -1,4 +1,12 @@
-import type { CareerAnalysis, CareerReport, UploadResponse } from "./types";
+import type {
+  CareerAnalysis,
+  CareerReport,
+  CompleteInterviewResponse,
+  CreateInterviewResponse,
+  InterviewMessage,
+  InterviewSession,
+  UploadResponse,
+} from "./types";
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -33,4 +41,38 @@ export async function getReport(
 ): Promise<CareerReport | { session_id: string; status: string }> {
   const res = await fetch(`${API_URL}/api/report/${sessionId}`);
   return handle(res);
+}
+
+export async function createInterview(
+  analysisSessionId: string,
+  jobIndex = 0
+): Promise<CreateInterviewResponse> {
+  const res = await fetch(`${API_URL}/api/interview/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      analysis_session_id: analysisSessionId,
+      job_index: jobIndex,
+    }),
+  });
+  return handle<CreateInterviewResponse>(res);
+}
+
+export async function getInterview(
+  sessionId: string
+): Promise<InterviewSession> {
+  const res = await fetch(`${API_URL}/api/interview/${sessionId}`);
+  return handle<InterviewSession>(res);
+}
+
+export async function completeInterview(
+  sessionId: string,
+  messages: InterviewMessage[]
+): Promise<CompleteInterviewResponse> {
+  const res = await fetch(`${API_URL}/api/interview/${sessionId}/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+  });
+  return handle<CompleteInterviewResponse>(res);
 }
