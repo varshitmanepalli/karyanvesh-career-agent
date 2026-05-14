@@ -138,6 +138,14 @@ def get_collection(name: str):
     return db.in_memory[name]
 
 
+# Known collection names — referenced across the app for consistency.
+RESUMES_COLLECTION = "resumes"
+JOBS_COLLECTION = "jobs"
+ANALYSES_COLLECTION = "analyses"
+REPORTS_COLLECTION = "reports"
+INTERVIEWS_COLLECTION = "interviews"
+
+
 async def seed_jobs_if_empty() -> int:
     """Insert seeded JDs once. Returns the number inserted (0 if already present)."""
     from .data.jobs_seed import JOBS_SEED
