@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
 from .database import connect, disconnect, seed_jobs_if_empty
-from .routers import analysis, health, report, resume
+from .routers import analysis, health, interview, report, resume
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s")
 logger = logging.getLogger(__name__)
@@ -48,6 +48,7 @@ app.include_router(health.router)
 app.include_router(resume.router)
 app.include_router(analysis.router)
 app.include_router(report.router)
+app.include_router(interview.router)
 
 
 @app.get("/")
