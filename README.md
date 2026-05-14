@@ -16,6 +16,17 @@ KaryAnvesh Career Agent is a standalone AI career intelligence tool. It ingests 
 
 The agent is fully self-contained — every service has a deterministic fallback, so the whole pipeline runs end-to-end without any external API keys.
 
+## Features
+
+### 🎤 AI Mock Interviewer
+
+After your career analysis, practice for your top-matched role with an AI voice interviewer.
+
+- 5 targeted questions generated from your resume gaps + the matched job description (2 behavioural, 2 technical, 1 gap-based)
+- Real-time voice conversation powered by [Vapi](https://vapi.ai) (WebRTC + Deepgram STT + PlayHT TTS) with Gemini as the LLM
+- Per-answer scoring with keyword analysis and a 0–100 overall grade
+- Text fallback mode — works fully offline when `VAPI_API_KEY` is unset
+
 ## Architecture
 
 ```
@@ -81,6 +92,8 @@ cd backend && pytest tests/ -v
 | `GOOGLE_CLOUD_PROJECT` | _empty_ | Optional. For Agent Builder integration. |
 | `GOOGLE_CLOUD_LOCATION` | `us-central1` | GCP region. |
 | `ENVIRONMENT` | `development` | `development` / `production`. |
+| `VAPI_API_KEY` | _empty_ | Optional. Enables the voice mock interviewer. When empty, the UI shows the text-only interview fallback. |
+| `BACKEND_URL` | `http://localhost:8000` | Public backend URL used as the Vapi webhook target. Set this to the deployed Cloud Run URL in production. |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Frontend → backend base URL. |
 
 ## API Reference
@@ -90,6 +103,10 @@ cd backend && pytest tests/ -v
 | `POST` | `/api/resume/upload` | Upload a PDF; kicks off the pipeline. Returns `session_id`. |
 | `GET` | `/api/analysis/{session_id}` | Structured analysis (ATS + score + risk + plan). 202 while processing. |
 | `GET` | `/api/report/{session_id}` | Full Career Intelligence Report (markdown + structured). |
+| `POST` | `/api/interview/create` | Create a mock interview for one of the user's top ATS matches. Returns the Vapi assistant config. |
+| `GET` | `/api/interview/{session_id}` | Fetch a stored interview session and its transcript/scores. |
+| `POST` | `/api/interview/webhook` | Vapi webhook — receives call-started, transcript, and call-ended events. |
+| `POST` | `/api/interview/{session_id}/complete` | Submit a text-fallback transcript for scoring. |
 | `GET` | `/health` | Liveness and DB status. |
 
 ## Hackathon Context
