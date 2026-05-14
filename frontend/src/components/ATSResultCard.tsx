@@ -1,7 +1,15 @@
+import Link from "next/link";
+import { Mic } from "lucide-react";
 import type { ATSResult } from "@/lib/types";
 import { Card, CardTitle } from "@/components/ui/card";
 
-export function ATSResultCard({ ats }: { ats: ATSResult }) {
+export function ATSResultCard({
+  ats,
+  analysisSessionId,
+}: {
+  ats: ATSResult;
+  analysisSessionId?: string;
+}) {
   return (
     <Card>
       <CardTitle>ATS Match — Top 5 Jobs</CardTitle>
@@ -9,7 +17,7 @@ export function ATSResultCard({ ats }: { ats: ATSResult }) {
         Overall ATS score: <span className="font-semibold text-foreground">{ats.overall_ats_score}%</span>
       </p>
       <ol className="mt-6 space-y-5">
-        {ats.top_matches.map((match) => (
+        {ats.top_matches.map((match, idx) => (
           <li
             key={`${match.job_title}-${match.company}`}
             className="rounded-xl border border-border bg-bg/40 p-4"
@@ -60,6 +68,14 @@ export function ATSResultCard({ ats }: { ats: ATSResult }) {
                 <span className="font-medium">Recommendation:</span>{" "}
                 {match.recommendation}
               </p>
+            ) : null}
+            {idx === 0 && analysisSessionId ? (
+              <Link
+                href={`/interview/${analysisSessionId}?job=0`}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primaryBg"
+              >
+                <Mic className="h-4 w-4" /> Practice Interview →
+              </Link>
             ) : null}
           </li>
         ))}

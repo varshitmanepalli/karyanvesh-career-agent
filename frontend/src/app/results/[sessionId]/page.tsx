@@ -1,26 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Mic } from "lucide-react";
 import { ATSResultCard } from "@/components/ATSResultCard";
 import { CareerScoreCard } from "@/components/CareerScoreCard";
 import { DisplacementRiskCard } from "@/components/DisplacementRiskCard";
 import { ReskillingPlanCard } from "@/components/ReskillingPlanCard";
 import { CareerReportView } from "@/components/CareerReport";
+import { MockInterviewCard } from "@/components/MockInterviewCard";
 import { getAnalysis, getReport } from "@/lib/api";
 import type { CareerAnalysis, CareerReport } from "@/lib/types";
 
-type TabKey = "overview" | "ats" | "score" | "risk" | "plan" | "report";
+type TabKey =
+  | "overview"
+  | "ats"
+  | "score"
+  | "risk"
+  | "plan"
+  | "report"
+  | "interview";
 
-const TABS: { key: TabKey; label: string }[] = [
+const TABS: { key: TabKey; label: string; icon?: ReactNode }[] = [
   { key: "overview", label: "Overview" },
   { key: "ats", label: "ATS Match" },
   { key: "score", label: "Career Score" },
   { key: "risk", label: "Displacement Risk" },
   { key: "plan", label: "Reskilling Plan" },
   { key: "report", label: "Full Report" },
+  { key: "interview", label: "Mock Interview", icon: <Mic className="h-4 w-4" /> },
 ];
 
 export default function ResultsPage() {
@@ -119,12 +128,13 @@ export default function ResultsPage() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
               tab === t.key
                 ? "bg-primary text-white"
                 : "text-foreground hover:bg-primaryBg"
             }`}
           >
+            {t.icon}
             {t.label}
           </button>
         ))}
@@ -136,11 +146,19 @@ export default function ResultsPage() {
             <CareerScoreCard score={analysis.career_score} />
             <DisplacementRiskCard risk={analysis.displacement_risk} />
             <div className="md:col-span-2">
-              <ATSResultCard ats={analysis.ats_result} />
+              <ATSResultCard
+                ats={analysis.ats_result}
+                analysisSessionId={sessionId}
+              />
             </div>
           </div>
         ) : null}
-        {tab === "ats" ? <ATSResultCard ats={analysis.ats_result} /> : null}
+        {tab === "ats" ? (
+          <ATSResultCard
+            ats={analysis.ats_result}
+            analysisSessionId={sessionId}
+          />
+        ) : null}
         {tab === "score" ? (
           <CareerScoreCard score={analysis.career_score} />
         ) : null}
@@ -155,6 +173,9 @@ export default function ResultsPage() {
             markdown={report.markdown}
             sessionId={report.session_id}
           />
+        ) : null}
+        {tab === "interview" ? (
+          <MockInterviewCard analysisSessionId={sessionId} jobIndex={0} />
         ) : null}
       </div>
     </main>
