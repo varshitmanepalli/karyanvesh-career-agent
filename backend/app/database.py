@@ -138,6 +138,13 @@ def get_collection(name: str):
     return db.in_memory[name]
 
 
+def get_mcp_client():
+    """Return the shared MongoDB MCP client (Motor fallback when MCP disabled)."""
+    from .services.mongodb_mcp import get_mcp_client as _get_mcp_client
+
+    return _get_mcp_client()
+
+
 # Known collection names — referenced across the app for consistency.
 RESUMES_COLLECTION = "resumes"
 JOBS_COLLECTION = "jobs"
