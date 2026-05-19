@@ -3,13 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Loader2, Mic } from "lucide-react";
+import { Loader2, Mic, Cpu } from "lucide-react";
 import { ATSResultCard } from "@/components/ATSResultCard";
 import { CareerScoreCard } from "@/components/CareerScoreCard";
 import { DisplacementRiskCard } from "@/components/DisplacementRiskCard";
 import { ReskillingPlanCard } from "@/components/ReskillingPlanCard";
 import { CareerReportView } from "@/components/CareerReport";
 import { MockInterviewCard } from "@/components/MockInterviewCard";
+import { AgentTracePanel } from "@/components/AgentTracePanel";
 import { getAnalysis, getReport } from "@/lib/api";
 import type { CareerAnalysis, CareerReport } from "@/lib/types";
 
@@ -20,7 +21,8 @@ type TabKey =
   | "risk"
   | "plan"
   | "report"
-  | "interview";
+  | "interview"
+  | "agent";
 
 const TABS: { key: TabKey; label: string; icon?: ReactNode }[] = [
   { key: "overview", label: "Overview" },
@@ -30,6 +32,7 @@ const TABS: { key: TabKey; label: string; icon?: ReactNode }[] = [
   { key: "plan", label: "Reskilling Plan" },
   { key: "report", label: "Full Report" },
   { key: "interview", label: "Mock Interview", icon: <Mic className="h-4 w-4" /> },
+  { key: "agent", label: "Agent Trace", icon: <Cpu className="h-4 w-4" /> },
 ];
 
 export default function ResultsPage() {
@@ -176,6 +179,13 @@ export default function ResultsPage() {
         ) : null}
         {tab === "interview" ? (
           <MockInterviewCard analysisSessionId={sessionId} jobIndex={0} />
+        ) : null}
+        {tab === "agent" ? (
+          <AgentTracePanel
+            trace={analysis.agent_trace ?? []}
+            marketInsights={analysis.market_insights}
+            backend={analysis.agent_backend}
+          />
         ) : null}
       </div>
     </main>

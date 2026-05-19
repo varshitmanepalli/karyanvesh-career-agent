@@ -22,6 +22,7 @@ MAX_BYTES = 5 * 1024 * 1024  # 5MB
 async def upload_resume(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    career_goal: str = "",
 ) -> dict:
     if file.content_type not in ("application/pdf", "application/x-pdf"):
         # Allow common variant where content_type isn't set
@@ -58,7 +59,10 @@ async def upload_resume(
         upsert=True,
     )
 
-    background_tasks.add_task(_run_and_log, pdf_bytes, session_id, file.filename or "resume.pdf")
+    background_tasks.add_task(
+        _run_and_log, pdf_bytes, session_id,
+        file.filename or "resume.pdf", career_goal,
+    )
 
     return {
         "session_id": session_id,
@@ -67,9 +71,14 @@ async def upload_resume(
     }
 
 
-async def _run_and_log(pdf_bytes: bytes, session_id: str, filename: str) -> None:
+async def _run_and_log(
+    pdf_bytes: bytes, session_id: str, filename: str, career_goal: str = ""
+) -> None:
     try:
-        await run_pipeline(pdf_bytes, session_id=session_id, filename=filename)
+        await run_pipeline(
+            pdf_bytes, session_id=session_id,
+            filename=filename, career_goal=career_goal,
+        )
     except Exception as exc:  # pragma: no cover - defensive
         logger.exception("Pipeline failed for session %s: %s", session_id, exc)
         resumes = get_collection("resumes")

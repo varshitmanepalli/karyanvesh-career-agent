@@ -45,12 +45,31 @@ export interface ReskillingPlan {
   ninety_day_plan: string[];
 }
 
+export interface AgentTraceStep {
+  agent: string;
+  action: string;
+  tool_called: string | null;
+  tool_input_summary: string;
+  tool_output_summary: string;
+  reasoning: string;
+}
+
+export interface MarketInsights {
+  top_matching_jobs?: Array<Record<string, unknown>>;
+  most_demanded_titles?: string[];
+  prior_session_found?: boolean;
+  query_used?: Record<string, unknown>;
+}
+
 export interface CareerAnalysis {
   session_id: string;
   ats_result: ATSResult;
   career_score: CareerScore;
   displacement_risk: DisplacementRisk;
   reskilling_plan: ReskillingPlan;
+  agent_trace?: AgentTraceStep[];
+  market_insights?: MarketInsights;
+  agent_backend?: string;
 }
 
 export interface ParsedResume {

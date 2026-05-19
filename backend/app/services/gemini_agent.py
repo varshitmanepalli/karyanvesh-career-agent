@@ -131,16 +131,16 @@ async def run_pipeline(
     pdf_bytes: bytes,
     session_id: Optional[str] = None,
     filename: str = "resume.pdf",
+    career_goal: str = "",
 ) -> CareerReport:
-    """Full pipeline: parse → ATS → score → displacement → reskilling → report.
-
-    Orchestrated by the Google Cloud Agent Builder agent. Persists each artefact
-    to MongoDB (or in-memory fallback) keyed by session_id.
+    """Full pipeline: CoordinatorAgent orchestrates ProfileAgent, MarketAgent,
+    CoachAgent, and CriticLoop. Persists all artefacts to MongoDB keyed by
+    session_id. The agent_trace records every tool call for UI display.
     """
     session_id = session_id or str(uuid.uuid4())
 
     agent = get_agent()
-    outputs = await agent.run(pdf_bytes, session_id=session_id)
+    outputs = await agent.run(pdf_bytes, session_id=session_id, career_goal=career_goal)
     parsed = ParsedResume.model_validate(outputs["parsed"])
     ats = ATSResult.model_validate(outputs["ats"])
     score = CareerScore.model_validate(outputs["score"])
@@ -161,6 +161,10 @@ async def run_pipeline(
     if not markdown:
         markdown = _render_template_report(parsed, ats, score, risk, plan)
 
+    agent_trace = outputs.get("agent_trace", [])
+    market_insights = outputs.get("market_insights", {})
+    backend = outputs.get("backend", "unknown")
+
     report = CareerReport(
         session_id=session_id,
         parsed_resume=parsed,
@@ -170,7 +174,12 @@ async def run_pipeline(
         created_at=datetime.utcnow(),
     )
 
-    await _persist(session_id, filename, parsed, analysis, report)
+    await _persist(
+        session_id, filename, parsed, analysis, report,
+        agent_trace=agent_trace,
+        market_insights=market_insights,
+        backend=backend,
+    )
     return report
 
 
@@ -180,6 +189,9 @@ async def _persist(
     parsed: ParsedResume,
     analysis: CareerAnalysis,
     report: CareerReport,
+    agent_trace: list = None,
+    market_insights: dict = None,
+    backend: str = "unknown",
 ) -> None:
     resumes = get_collection("resumes")
     analyses = get_collection("analyses")
@@ -193,13 +205,18 @@ async def _persist(
                 "filename": filename,
                 "parsed": parsed.model_dump(),
                 "status": "complete",
+                "agent_backend": backend,
             }
         },
         upsert=True,
     )
+    analysis_doc = analysis.model_dump()
+    analysis_doc["agent_trace"] = agent_trace or []
+    analysis_doc["market_insights"] = market_insights or {}
+    analysis_doc["agent_backend"] = backend
     await analyses.update_one(
         {"session_id": session_id},
-        {"$set": analysis.model_dump()},
+        {"$set": analysis_doc},
         upsert=True,
     )
     await reports.update_one(

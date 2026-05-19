@@ -28,4 +28,5 @@ async def get_analysis(session_id: str, response: Response):
 
     # Strip Mongo's internal _id if present.
     analysis.pop("_id", None)
+    # agent_trace and market_insights are stored inline — pass through as-is.
     return analysis
