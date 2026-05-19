@@ -1,7 +1,13 @@
 """Gemini orchestrator — coordinates the full career analysis pipeline.
 
-When `GEMINI_API_KEY` is set, the final report is synthesised via Gemini 2.0 Flash.
-Otherwise, a deterministic markdown template is used so the pipeline still works.
+The orchestration is delegated to the Google Cloud Agent Builder agent defined
+in :mod:`app.services.agent_builder`. When ``GOOGLE_CLOUD_PROJECT`` is set the
+agent runs against the Vertex AI Reasoning Engine backend; otherwise it falls
+back to direct ``google-generativeai`` calls so the pipeline also works offline
+and in CI.
+
+The final markdown report is synthesised via Gemini when ``GEMINI_API_KEY`` is
+set, otherwise a deterministic template is used.
 """
 
 from __future__ import annotations
@@ -22,11 +28,7 @@ from ..models.analysis import (
 )
 from ..models.report import CareerReport
 from ..models.resume import ParsedResume
-from .ats_service import run_ats_matching
-from .career_score import compute_career_score
-from .displacement import assess_displacement_risk
-from .reskilling import generate_reskilling_plan
-from .resume_parser import parse_resume
+from .agent_builder import get_agent
 
 logger = logging.getLogger(__name__)
 
@@ -121,39 +123,8 @@ def _gemini_report(
     risk: DisplacementRisk,
     plan: ReskillingPlan,
 ) -> Optional[str]:
-    """Ask Gemini to synthesise a polished markdown report. Returns None on failure."""
-    try:
-        import google.generativeai as genai
-    except ImportError:  # pragma: no cover
-        return None
-
-    try:
-        genai.configure(api_key=settings.gemini_api_key)
-        model = genai.GenerativeModel("gemini-2.0-flash-exp")
-        context = {
-            "name": parsed.name,
-            "current_title": parsed.current_title,
-            "years_of_experience": parsed.years_of_experience,
-            "skills": parsed.skills,
-            "career_score": score.model_dump(),
-            "ats_top_matches": [m.model_dump() for m in ats.top_matches],
-            "displacement_risk": risk.model_dump(),
-            "reskilling_plan": plan.model_dump(),
-        }
-        prompt = (
-            "You are a senior career coach. Write a comprehensive yet concise Career Intelligence "
-            "Report in Markdown. Use headings, bullet lists, and a clear, encouraging tone. "
-            "Include sections: Executive Summary, Career Score breakdown, ATS Job Matching, "
-            "AI Displacement Risk, Reskilling Plan, 90-Day Plan, Closing thoughts. "
-            "Base it entirely on the JSON below; do not invent facts.\n\n"
-            f"DATA:\n{context}"
-        )
-        resp = model.generate_content(prompt)
-        text = getattr(resp, "text", None) or str(resp)
-        return text.strip() if text else None
-    except Exception as exc:  # pragma: no cover
-        logger.warning("Gemini report synthesis failed: %s", exc)
-        return None
+    """Ask the Agent Builder agent to synthesise the markdown report."""
+    return get_agent().synthesize_report(parsed, ats, score, risk, plan)
 
 
 async def run_pipeline(
@@ -163,16 +134,18 @@ async def run_pipeline(
 ) -> CareerReport:
     """Full pipeline: parse → ATS → score → displacement → reskilling → report.
 
-    Persists each artefact to MongoDB (or in-memory fallback) keyed by session_id.
+    Orchestrated by the Google Cloud Agent Builder agent. Persists each artefact
+    to MongoDB (or in-memory fallback) keyed by session_id.
     """
     session_id = session_id or str(uuid.uuid4())
 
-    parsed = parse_resume(pdf_bytes)
-    ats = run_ats_matching(parsed)
-    ats.session_id = session_id
-    score = compute_career_score(parsed, ats)
-    risk = assess_displacement_risk(parsed)
-    plan = generate_reskilling_plan(parsed, ats, risk)
+    agent = get_agent()
+    outputs = await agent.run(pdf_bytes, session_id=session_id)
+    parsed = ParsedResume.model_validate(outputs["parsed"])
+    ats = ATSResult.model_validate(outputs["ats"])
+    score = CareerScore.model_validate(outputs["score"])
+    risk = DisplacementRisk.model_validate(outputs["risk"])
+    plan = ReskillingPlan.model_validate(outputs["plan"])
 
     analysis = CareerAnalysis(
         session_id=session_id,
