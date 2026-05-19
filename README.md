@@ -30,28 +30,91 @@ After your career analysis, practice for your top-matched role with an AI voice 
 ## Architecture
 
 ```
-┌─────────────────────┐         ┌──────────────────────────────────────┐
-│  Next.js 15 (App)   │         │   FastAPI Backend (Python 3.13)      │
-│                     │         │                                       │
-│  /            → Hero│   HTTP  │  POST /api/resume/upload              │
-│  /upload    → Drop  │ ──────► │     ├─ resume_parser  (PyMuPDF+LLM)   │
-│  /results   → Dash  │  JSON   │     ├─ ats_service    (TF-IDF cosine) │
-│                     │         │     ├─ career_score   (5-dim 0-1000)  │
-└─────────────────────┘         │     ├─ displacement   (risk index)    │
-                                │     ├─ reskilling     (course paths)  │
-                                │     └─ gemini_agent   (orchestrate)   │
-                                │                                       │
-                                │  GET /api/analysis/{session_id}       │
-                                │  GET /api/report/{session_id}         │
-                                └──────────────┬───────────────────────┘
-                                               │
-                                               ▼
-                                    ┌──────────────────────┐
-                                    │  MongoDB Atlas       │
-                                    │  resumes / jobs /    │
-                                    │  analyses / reports  │
-                                    └──────────────────────┘
+┌─────────────────────┐         ┌─────────────────────────────────────────┐
+│  Next.js 15 (App)   │         │   FastAPI Backend (Python)              │
+│                     │         │                                          │
+│  /            → Hero│   HTTP  │  POST /api/resume/upload                 │
+│  /upload    → Drop  │ ──────► │            │                             │
+│  /results   → Dash  │  JSON   │            ▼                             │
+│  /interview → Voice │         │  ┌──────────────────────────────────┐    │
+└─────────────────────┘         │  │  Google Cloud Agent Builder      │    │
+                                │  │  (Vertex AI Reasoning Engine)    │    │
+                                │  │                                  │    │
+                                │  │  Tools registered:               │    │
+                                │  │    • parse_resume                │    │
+                                │  │    • run_ats                     │    │
+                                │  │    • compute_score               │    │
+                                │  │    • assess_displacement         │    │
+                                │  │    • generate_reskilling         │    │
+                                │  │    • query_mongodb_mcp           │    │
+                                │  │    • save_to_mongodb_mcp         │    │
+                                │  └──────────────┬───────────────────┘    │
+                                │                 │                        │
+                                │      MCP / JSON-RPC 2.0 over stdio       │
+                                │                 ▼                        │
+                                │     ┌──────────────────────┐             │
+                                │     │  MongoDB Atlas       │             │
+                                │     │  MCP Server          │             │
+                                │     │  resumes / jobs /    │             │
+                                │     │  analyses / reports  │             │
+                                │     │  interviews          │             │
+                                │     └──────────────────────┘             │
+                                └─────────────────────────────────────────┘
 ```
+
+## Google Cloud Agent Builder
+
+The career intelligence pipeline is wrapped as a Vertex AI Agent Development Kit
+(ADK) agent in [`backend/app/services/agent_builder.py`](backend/app/services/agent_builder.py).
+The `GeminiCareerAgent` class registers seven named `Tool` definitions — one per
+pipeline stage plus two for MongoDB access — and orchestrates them in sequence.
+
+Backends:
+
+- **Vertex AI Reasoning Engine** — used when `GOOGLE_CLOUD_PROJECT` is set.
+  Deploy to Agent Builder with
+  [`backend/agent_deployment.py`](backend/agent_deployment.py):
+
+  ```bash
+  GOOGLE_CLOUD_PROJECT=my-proj \
+  GOOGLE_CLOUD_LOCATION=us-central1 \
+  python agent_deployment.py
+  ```
+
+- **Direct Gemini SDK** — automatic fallback when no GCP project is configured,
+  so local development and CI continue to work without GCP credentials.
+
+## MongoDB MCP Server
+
+MongoDB access is mediated by a Model Context Protocol client
+([`backend/app/services/mongodb_mcp.py`](backend/app/services/mongodb_mcp.py))
+that speaks JSON-RPC 2.0 over stdio to the official
+[`@mongodb-js/mongodb-mcp-server`](https://github.com/mongodb-labs/mongodb-mcp-server).
+
+To enable the MCP path:
+
+```bash
+# 1. Install Node.js (required for npx) — https://nodejs.org/
+# 2. The MCP server is auto-started by the client via:
+npx -y @mongodb-js/mongodb-mcp-server   # (the client does this for you)
+
+# 3. Tell the backend to use it:
+export USE_MONGODB_MCP=true
+export MDB_MCP_CONNECTION_STRING="mongodb+srv://<user>:<pass>@<cluster>/career_agent"
+
+uvicorn app.main:app --reload
+```
+
+`mcp_config.json` in the repo root mirrors the standard MCP client config shape
+so the same server definition can be reused by any other MCP-aware tool.
+
+When `USE_MONGODB_MCP=false` (the default) the client transparently falls back
+to the bundled Motor / in-memory store, so the whole project still runs without
+Node.js installed.
+
+## Live Demo
+
+_Coming soon — see the [deployment guide](backend/agent_deployment.py)._
 
 ## Quick Start
 
@@ -89,8 +152,10 @@ cd backend && pytest tests/ -v
 | `MONGODB_URI` | `mongodb://localhost:27017` | MongoDB connection string. Falls back to in-memory store. |
 | `MONGODB_DB` | `career_agent` | Database name. |
 | `GEMINI_API_KEY` | _empty_ | Optional. Enables LLM structuring and report synthesis. |
-| `GOOGLE_CLOUD_PROJECT` | _empty_ | Optional. For Agent Builder integration. |
-| `GOOGLE_CLOUD_LOCATION` | `us-central1` | GCP region. |
+| `GOOGLE_CLOUD_PROJECT` | _empty_ | Set to switch the agent to the Vertex AI Reasoning Engine backend. |
+| `GOOGLE_CLOUD_LOCATION` | `us-central1` | GCP region for Agent Builder. |
+| `USE_MONGODB_MCP` | `false` | When `true`, MongoDB calls go through the MongoDB Atlas MCP server (requires Node.js). |
+| `MDB_MCP_CONNECTION_STRING` | _empty_ | MongoDB connection string used by the MCP server (falls back to `MONGODB_URI`). |
 | `ENVIRONMENT` | `development` | `development` / `production`. |
 | `VAPI_API_KEY` | _empty_ | Optional. Enables the voice mock interviewer. When empty, the UI shows the text-only interview fallback. |
 | `BACKEND_URL` | `http://localhost:8000` | Public backend URL used as the Vapi webhook target. Set this to the deployed Cloud Run URL in production. |
